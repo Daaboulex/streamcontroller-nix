@@ -178,7 +178,8 @@ python3Packages.stdenv.mkDerivation {
         # Fix: upstream references DeviceManager.USB_VID_ELGATO which doesn't exist —
         # USB_VID_ELGATO is defined on USBVendorIDs, not DeviceManager.
         # Replace with the literal Elgato USB vendor ID.
-        find . -name "*.py" -exec sed -i 's/DeviceManager.USB_VID_ELGATO/0x0fd9/g' {} +
+        substituteInPlace main.py src/backend/DeckManagement/DeckManager.py \
+          --replace-fail 'DeviceManager.USB_VID_ELGATO' '0x0fd9'
 
         # Bypass venv activation for backends — use Nix-wrapped Python directly.
         # Upstream does `. venv/bin/activate && python3 backend.py` which fails on
