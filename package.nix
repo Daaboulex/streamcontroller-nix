@@ -112,6 +112,39 @@ let
       aiofiles
       spotipy
       dasbus
+      annotated-types
+      certifi
+      cffi
+      charset-normalizer
+      contourpy
+      cssselect2
+      cycler
+      defusedxml
+      distlib
+      filelock
+      fonttools
+      idna
+      itsdangerous
+      joblib
+      kiwisolver
+      linkify-it-py
+      markdown-it-py
+      markupsafe
+      mdit-py-plugins
+      mdurl
+      packaging
+      platformdirs
+      plumbum
+      pycparser
+      pydantic-core
+      pygments
+      pyparsing
+      python-dateutil
+      six
+      tinycss2
+      typing-extensions
+      uc-micro-py
+      webencodings
       # std:requirements-auto-add -- update.sh inserts nixpkgs-resolvable NEW
       # upstream requirements above this marker; the requirements-covered
       # check gates real coverage (see the standard's README).
