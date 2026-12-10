@@ -25,13 +25,13 @@
   kdotool,
 }:
 let
-  version = "1.5.0-beta.15";
+  version = "1.5.0-beta.16";
 
   src = fetchFromGitHub {
     owner = "StreamController";
     repo = "StreamController";
     rev = version;
-    hash = "sha256-3VJyutpd5dlnYea4v/W+8jnA9C8JrgkVpQ1ZY7zIjcU=";
+    hash = "sha256-59ICaBt2v06AdcZQET8bFa4a9HCkhU1ubDzGXIwi8YQ=";
   };
 
   python = python3Packages.python.withPackages (
@@ -145,6 +145,8 @@ let
       typing-extensions
       uc-micro-py
       webencodings
+      pytz
+      libpulse
       # std:requirements-auto-add -- update.sh inserts nixpkgs-resolvable NEW
       # upstream requirements above this marker; the requirements-covered
       # check gates real coverage (see the standard's README).
@@ -208,12 +210,6 @@ python3Packages.stdenv.mkDerivation {
   ];
 
   postPatch = ''
-        # Fix: upstream references DeviceManager.USB_VID_ELGATO which doesn't exist —
-        # USB_VID_ELGATO is defined on USBVendorIDs, not DeviceManager.
-        # Replace with the literal Elgato USB vendor ID.
-        substituteInPlace main.py src/backend/DeckManagement/DeckManager.py \
-          --replace-fail 'DeviceManager.USB_VID_ELGATO' '0x0fd9'
-
         # Bypass venv activation for backends — use Nix-wrapped Python directly.
         # Upstream does `. venv/bin/activate && python3 backend.py` which fails on
         # NixOS because venv pythons hardcode store paths that break on updates.
@@ -221,7 +217,7 @@ python3Packages.stdenv.mkDerivation {
         # so plugin pip dependencies are still found.
         for file in src/backend/PluginManager/PluginBase.py src/backend/PluginManager/ActionCore.py; do
           substituteInPlace $file \
-            --replace-fail 'if venv_path is not None:' 'if False: # Nix: bypassed activate'
+            --replace-fail '. {venv_path}/bin/activate && ' ""
         done
 
         # Inject venv site-packages via PYTHONPATH instead of venv activation
