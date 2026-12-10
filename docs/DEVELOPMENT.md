@@ -46,7 +46,11 @@ standard's package workflow.
 |---|---|
 | Project | [StreamController/StreamController](https://github.com/StreamController/StreamController) |
 | License | GPL-3.0 |
-| Tracked | GitHub releases |
+| Tracked | Git tags |
+
+Upstream sometimes flags a release as a prerelease on GitHub while shipping it
+on Flathub as the current version, and the standard's release tracker skips
+prereleases. Every upstream tag is a release, so the updater follows tags.
 
 The pinned version and its hash are in [package.nix](../package.nix).
 [.github/workflows/update.yml](../.github/workflows/update.yml) runs the
