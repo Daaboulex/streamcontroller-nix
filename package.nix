@@ -9,6 +9,7 @@
   gobject-introspection,
   gtk4,
   libadwaita,
+  adwaita-icon-theme,
   webkitgtk_6_0,
   glib,
   cairo,
@@ -299,6 +300,7 @@ python3Packages.stdenv.mkDerivation {
         ]
       }"
       --set GSK_RENDERER ngl
+      --suffix XDG_DATA_DIRS : "${adwaita-icon-theme}/share"
     )
   '';
 
