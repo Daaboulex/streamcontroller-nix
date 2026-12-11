@@ -59,6 +59,10 @@
           packages.streamcontroller-cli = pkgs.callPackage ./cli/package.nix { };
           packages.default = self'.packages.streamcontroller;
 
+          checks.gui-starts-bare = pkgs.callPackage ./checks/gui-starts-bare.nix {
+            app = self'.packages.streamcontroller;
+          };
+
           # An env+source python app has no wheel metadata, so a new upstream
           # requirement ships silently (dasbus, 1.5.0-beta.15) -- this gate
           # reads the source's requirements.txt against the built env.

@@ -22,8 +22,13 @@ the binary.
 The flake imports the base module of
 [nix-packaging-standard](https://github.com/Daaboulex/nix-packaging-standard),
 which brings the hooks, the formatter and the dev shell.
-[flake.nix](../flake.nix) adds three checks of its own:
+[flake.nix](../flake.nix) adds checks of its own:
 
+- `gui-starts-bare` starts the app in a headless Wayland session with no
+  desktop data, no portals and GTK's default settings, and fails if it does
+  not build its main window and keep running. A test inside a desktop session
+  cannot see a dependency the desktop already provides, such as the icon theme
+  GTK falls back to.
 - `requirements-covered` reads upstream's `requirements.txt` against the
   Python environment the package is built with. The names it may skip are the
   `pythonRequirements.ignore` list in
