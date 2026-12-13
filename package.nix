@@ -148,6 +148,7 @@ let
       webencodings
       pytz
       libpulse
+      python-discovery
       # std:requirements-auto-add -- update.sh inserts nixpkgs-resolvable NEW
       # upstream requirements above this marker; the requirements-covered
       # check gates real coverage (see the standard's README).
