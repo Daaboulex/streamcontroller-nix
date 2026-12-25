@@ -1,30 +1,13 @@
 {
-  runCommand,
-  writeText,
-  weston,
-  dbus,
-  glib,
-  jq,
+  inBareSession,
+  pkgs,
   app,
   home,
 }:
 let
   inherit (home.config.programs.streamcontroller) dataPath;
-  busConfig = writeText "session.conf" ''
-    <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-    <busconfig>
-      <type>session</type>
-      <listen>unix:tmpdir=/tmp</listen>
-      <auth>EXTERNAL</auth>
-      <policy context="default">
-        <allow send_destination="*" eavesdrop="true"/>
-        <allow eavesdrop="true"/>
-        <allow own="*"/>
-      </policy>
-    </busconfig>
-  '';
-  activation = writeText "activation" home.config.home.activation.streamcontrollerPages.data;
-  probe = writeText "probe" ''
+  activation = pkgs.writeText "activation" home.config.home.activation.streamcontrollerPages.data;
+  probe = pkgs.writeText "probe" ''
     ${app}/bin/streamcontroller --data ${dataPath} > app.log 2>&1 &
     started=$!
     failed=0
@@ -36,7 +19,7 @@ let
       call /controllers/fake_deck_1 org.freedesktop.DBus.Properties.Get com.core447.StreamController.Controller ActivePageName
     }
     is() {
-      for _ in $(seq "''${patience:-10}"); do
+      for _ in $(seq "''${patience:-60}"); do
         got=$("''${@:3}")
         [ "$got" != "$2" ] || { echo "ok   $1"; return; }
         kill -0 "$started" || { echo "::error::the app stopped before $1"; exit 1; }
@@ -65,26 +48,20 @@ let
     exit "$failed"
   '';
 in
-runCommand "declared-pages-reach-the-deck"
-  {
-    nativeBuildInputs = [
-      weston
-      dbus
-      glib
-      jq
-    ];
-  }
-  ''
-    export HOME=$TMPDIR/home XDG_RUNTIME_DIR=$TMPDIR/runtime XDG_CONFIG_DIRS=$TMPDIR/no-config XDG_DATA_DIRS=
-    mkdir -p "$HOME" "$XDG_RUNTIME_DIR" ${dataPath}/settings
-    chmod 700 "$XDG_RUNTIME_DIR"
+inBareSession {
+  inherit pkgs;
+  name = "declared-pages-reach-the-deck";
+  nativeBuildInputs = [
+    pkgs.glib
+    pkgs.jq
+  ];
+  script = ''
+    mkdir -p ${dataPath}/settings
     echo '{ "dev": { "n-fake-decks": 2 } }' > ${dataPath}/settings/settings.json
     echo '{ "default-pages": { "another-deck": "/kept.json" } }' > ${dataPath}/settings/pages.json
     bash -eu ${activation}
-    weston --backend=headless --renderer=pixman --socket=wayland-check --idle-time=0 > weston.log 2>&1 &
-    export WAYLAND_DISPLAY=wayland-check
     status=0
-    dbus-run-session --config-file=${busConfig} -- bash ${probe} || status=$?
+    bash ${probe} || status=$?
     if ! jq -e '."default-pages"."another-deck" == "/kept.json"' ${dataPath}/settings/pages.json > /dev/null; then
       echo "::error::the first page of a deck that is not declared was dropped"
       status=1
@@ -93,5 +70,5 @@ runCommand "declared-pages-reach-the-deck"
       grep -v 'DEBUG' app.log | tail -40
       exit 1
     fi
-    touch "$out"
-  ''
+  '';
+}

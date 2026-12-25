@@ -89,7 +89,9 @@
             app = self'.packages.streamcontroller;
           };
 
-          checks.declared-pages-reach-the-deck = pkgs.callPackage ./checks/declared-pages.nix {
+          checks.declared-pages-reach-the-deck = import ./checks/declared-pages.nix {
+            inherit (inputs.std.lib) inBareSession;
+            inherit pkgs;
             app = self'.packages.streamcontroller;
             home = homeWith declared;
           };
