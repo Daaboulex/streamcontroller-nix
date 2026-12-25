@@ -14,11 +14,13 @@ python3Packages.buildPythonApplication {
     setuptools
   ];
 
-  propagatedBuildInputs = with python3Packages; [
+  dependencies = with python3Packages; [
     click
   ];
 
-  doCheck = false;
+  nativeCheckInputs = with python3Packages; [
+    pytestCheckHook
+  ];
 
   meta = {
     homepage = "https://github.com/StreamController/StreamController";

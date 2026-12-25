@@ -67,14 +67,7 @@ let
       imageio
       pyperclip
       rapidfuzz
-      # Open the deck through hidapi's hidraw backend, not libusb. The bundled
-      # python-elgato-streamdeck fork (nixpkgs hardcodes libhidapi-libusb.so)
-      # detaches usbhid and drives the deck over libusb -- on hidapi 0.15.0 that
-      # backend cannot reopen the path hid_enumerate returns and wedges the
-      # device when the enumeration is freed, and it bypasses the kernel
-      # usbhid.quirks a host may need for the deck's HID probe. hidraw opens
-      # /dev/hidrawN via the kernel HID stack (uaccess granted by systemd's
-      # AV-production-controller hwdb), never detaching the driver.
+      # why: the libusb backend detaches usbhid, and a killed app leaves the deck without a driver until it is replugged (https://github.com/StreamController/StreamController/pull/706); hidraw never detaches it.
       (streamcontroller-streamdeck.overridePythonAttrs (old: {
         postPatch = (old.postPatch or "") + ''
           substituteInPlace src/StreamDeck/Transport/LibUSBHIDAPI.py \
@@ -300,13 +293,16 @@ python3Packages.stdenv.mkDerivation {
           python
         ]
       }"
-      --set GSK_RENDERER ngl
       --suffix XDG_DATA_DIRS : "${adwaita-icon-theme}/share"
     )
   '';
 
-  # No tests in upstream
-  doCheck = false;
+  doCheck = true;
+  checkPhase = ''
+    runHook preCheck
+    python -m unittest discover -s tests -t .
+    runHook postCheck
+  '';
 
   meta = {
     homepage = "https://github.com/StreamController/StreamController";
