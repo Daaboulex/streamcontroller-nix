@@ -13,6 +13,9 @@
     "binary": "streamcontroller",
     "args": "--list-pages"
   },
+  "alsoInNixpkgs": {
+    "streamcontroller": "Pages declared in Nix, a build that leaves the deck to the kernel's driver, plugins that survive a Python update, and every version upstream tags."
+  },
   "description": "StreamController packaged for NixOS - de-Flatpaked native Stream Deck app with NixOS + Home Manager page-config modules",
   "topics": [
     "nix",
