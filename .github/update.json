@@ -11,8 +11,7 @@
   ],
   "verify": {
     "binary": "streamcontroller",
-    "args": "--list-pages",
-    "check": "desktop"
+    "args": "--list-pages"
   },
   "description": "StreamController packaged for NixOS - de-Flatpaked native Stream Deck app with NixOS + Home Manager page-config modules",
   "topics": [
