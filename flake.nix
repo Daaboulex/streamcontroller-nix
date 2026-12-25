@@ -54,14 +54,47 @@
           self',
           ...
         }:
+        let
+          declared = import ./tests/declared.nix {
+            dataPath = "/build/data";
+            image = "${pkgs.nixos-icons}/share/icons/hicolor/32x32/apps/nix-snowflake.png";
+          };
+          homeWith =
+            settings:
+            inputs.home-manager.lib.homeManagerConfiguration {
+              inherit pkgs;
+              modules = [
+                ./hm-module.nix
+                {
+                  home = {
+                    username = "ci";
+                    homeDirectory = "/home/ci";
+                    stateVersion = "24.05";
+                  };
+                  programs.streamcontroller = settings // {
+                    enable = true;
+                    package = self'.packages.streamcontroller;
+                  };
+                }
+              ];
+            };
+        in
         {
           packages.streamcontroller = pkgs.callPackage ./package.nix { };
           packages.streamcontroller-cli = pkgs.callPackage ./cli/package.nix { };
           packages.default = self'.packages.streamcontroller;
 
-          checks.gui-starts-bare = pkgs.callPackage ./checks/gui-starts-bare.nix {
+          checks.gui-starts-bare = inputs.std.lib.guiStartsBare {
+            inherit pkgs;
             app = self'.packages.streamcontroller;
           };
+
+          checks.declared-pages-reach-the-deck = pkgs.callPackage ./checks/declared-pages.nix {
+            app = self'.packages.streamcontroller;
+            home = homeWith declared;
+          };
+
+          checks.exported-pages-come-back = pkgs.callPackage ./checks/export.nix { inherit homeWith; };
 
           # An env+source python app has no wheel metadata, so a new upstream
           # requirement ships silently (dasbus, 1.5.0-beta.15) -- this gate
@@ -79,7 +112,10 @@
             inherit system;
             overlays = [ self.overlays.default ];
             module = ./module.nix;
-            config.programs.streamcontroller.enable = true;
+            config.programs.streamcontroller = {
+              enable = true;
+              autostart = true;
+            };
           };
 
           checks.module-eval-hm = inputs.std.lib.homeModuleCheck {
@@ -87,7 +123,9 @@
             inherit system;
             overlays = [ self.overlays.default ];
             module = ./hm-module.nix;
-            config.programs.streamcontroller.enable = true;
+            config.programs.streamcontroller = declared // {
+              enable = true;
+            };
           };
         };
     };

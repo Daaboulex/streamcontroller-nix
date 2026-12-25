@@ -1,0 +1,33 @@
+{
+  "keys": {
+    "0x0": {
+      "states": {
+        "0": {
+          "labels": {
+            "center": {
+              "text": "a \"b\" ${c} \\ d\nline",
+              "font-size": 15,
+              "alignment": "left"
+            }
+          },
+          "background": { "color": [0, 0, 255, 255] },
+          "media": { "path": "/pictures/x.png", "size": 0.7, "valign": -0.5 },
+          "actions": [
+            {
+              "id": "com_core447_OSPlugin::Hotkey",
+              "settings": { "keys": [[119, 1], [119, 0]], "delay": -1, "if": null }
+            }
+          ],
+          "image-control-action": null,
+          "label-control-actions": [0, null, 0],
+          "background-control-action": 0
+        }
+      }
+    }
+  },
+  "dials": { "0": { "states": { "0": { "labels": { "center": { "text": "Volume", "font-size": 9 } } } } } },
+  "settings": {
+    "brightness": { "value": 35, "overwrite": false },
+    "auto-change": { "enable": true, "wm-class": "a|b", "title": ".*", "stay-on-page": true, "decks": ["CL12345678"] }
+  }
+}

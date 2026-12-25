@@ -1,10 +1,8 @@
 # Configuration
 
-How the Home Manager module is used: the coordinates, a full example, the
-actions, assets, what the module writes and how to export what you have. The
-options themselves, with types and defaults, are declared in
-[hm-module.nix](../hm-module.nix) and, for the NixOS module, in
-[module.nix](../module.nix).
+How the Home Manager module is used: the coordinates, a full example, a page's
+settings, the actions, assets and how to export what you have. The options
+themselves, with types and defaults, are in [OPTIONS.md](OPTIONS.md).
 
 ## Key coordinates
 
@@ -55,7 +53,7 @@ programs.streamcontroller = {
 
   pages = {
     Default = {
-      brightness.value = 100;
+      settings.brightness.value = 100;
 
       keys = {
         "0x0".states."0".actions = [{
@@ -100,13 +98,15 @@ decrements, and `4x0` navigates back to the `Default` page.
 
 ```nix
 programs.streamcontroller.pages.controls = {
-  brightness.value = 75;
-  extraConfig.auto-change = {
-    enable = true;
-    wm_class = "";
-    title = "";
-    stay_on_page = true;
-    decks = [ "CL12345678" ];
+  settings = {
+    brightness.value = 75;
+    auto-change = {
+      enable = true;
+      wm-class = "steam_app";
+      title = ".*";
+      stay-on-page = true;
+      decks = [ "CL12345678" ];
+    };
   };
 
   keys = {
@@ -143,6 +143,27 @@ programs.streamcontroller.pages.controls = {
   };
 };
 ```
+
+## Page settings
+
+`settings` holds the four parts the application reads for a page as a whole,
+under the application's own field names:
+
+| Part | Fields |
+|---|---|
+| `brightness` | `value`, from 0 to 100 |
+| `screensaver` | `enable`, `time-delay` in minutes, `brightness`, `source`, `media-path`, `folder-path`, `rotation-interval`, `loop`, `fps` |
+| `background` | `show`, `source`, `media-path`, `folder-path`, `rotation-interval`, `loop`, `fps` |
+| `auto-change` | `enable`, `wm-class`, `title`, `stay-on-page`, `decks` |
+
+- The first three take the place of the deck's own only with their `overwrite`
+  on. The module turns it on for a part you declare.
+- `source` is `file`, which shows `media-path`, or `folder`, whose pictures and
+  videos take turns every `rotation-interval` minutes.
+- `wm-class` and `title` are regular expressions, looked for anywhere in the
+  window's class and title whatever the case. Both have to match, and the page
+  opens only on the decks whose serial numbers are in `decks`.
+- With `stay-on-page` the page stays when the window loses the focus.
 
 ## Action plugins
 
@@ -197,48 +218,12 @@ is deployed.
 
 ## What the module writes
 
-Pages are written to `<dataPath>/pages/<name>.json`. Default pages are written
-to `<dataPath>/settings/pages.json`, each page name as the path of its page
-file, which is the form StreamController reads:
-
-```json
-{
-  "default-pages": {
-    "CL12345678": "/home/you/.local/share/StreamController/pages/Default.json"
-  }
-}
-```
+A page goes to `<dataPath>/pages/<name>.json`, in the application's own format.
+`defaultPages` goes into `<dataPath>/settings/pages.json`, where the application
+keeps its own choice for a deck you do not name.
 
 A colour, of a label or of a key's background, is a list of red, green, blue
-and alpha, each from 0 to 255. A page looks like this:
-
-```json
-{
-  "brightness": { "value": 100, "overwrite": false },
-  "screensaver": { "enable": true, "timeout": 300 },
-  "auto-change": { "enable": false },
-  "keys": {
-    "0x0": {
-      "states": {
-        "0": {
-          "labels": {
-            "center": { "text": "Hello", "font-size": 14, "color": [255, 255, 255, 255] }
-          },
-          "background": { "color": [0, 0, 0, 255] },
-          "media": { "path": "/nix/store/.../icon.png", "size": 0.7 },
-          "actions": [],
-          "image-control-action": 0,
-          "label-control-actions": [0, 0, 0],
-          "background-control-action": 0
-        }
-      }
-    }
-  }
-}
-```
-
-Only non-null label fields, media fields, and background are included. Entire
-label positions and media blocks are omitted when all fields are null.
+and alpha, each from 0 to 255.
 
 ## Exporting current settings
 
@@ -249,8 +234,9 @@ To generate Nix config from your current StreamController pages, run
 bash export-config.sh > my-streamcontroller-config.nix
 ```
 
-This reads all page JSONs and default page settings, then outputs valid Nix
-ready to paste into your `programs.streamcontroller` block. Requires `jq`.
+It prints every page and the page each deck opens with, as Nix for
+`programs.streamcontroller`. It needs `jq` and `nixfmt`. Declaring its output
+writes the same files again.
 
 Without an argument the script looks for pages in the Flatpak data directory
 first and in `$XDG_DATA_HOME/StreamController` second. `--data-dir` names the

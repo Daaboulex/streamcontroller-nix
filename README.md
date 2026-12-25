@@ -7,6 +7,11 @@ rules. A Home Manager module is there for people who want their pages and
 buttons declared in Nix, and a command-line tool edits the same page files
 without the application running.
 
+nixpkgs has the application too, with a module that installs it. This flake
+adds the declared pages, a build that leaves the deck to the kernel's own
+driver, plugins that survive a Python update, and an updater that takes every
+version upstream tags.
+
 The flake is declared for `x86_64-linux` and `aarch64-linux` and follows
 `nixos-unstable`. Nothing in this repository records which Stream Deck models
 it has been tried with.
@@ -84,8 +89,8 @@ Every option, with its type and default: [docs/OPTIONS.md](docs/OPTIONS.md).
 
 A page file the application saved can be handed over as it is, through
 `pageFiles`. To get Nix instead, run [export-config.sh](export-config.sh) from
-a checkout of this repository. It needs `jq`, and its output is ready to paste
-into your `programs.streamcontroller` block.
+a checkout of this repository. It needs `jq` and `nixfmt`, and its output is
+ready to paste into your configuration.
 
 ```bash
 bash export-config.sh > my-streamcontroller-config.nix
@@ -100,6 +105,10 @@ the old directory as it was. Pages are not copied.
 `streamcontroller-cli` reads and writes the JSON files directly, so it needs
 no running application. It is the flake package `streamcontroller-cli` and is
 not in the overlay. Every command is in [docs/CLI.md](docs/CLI.md).
+
+The application answers commands of its own for pages, labels and icons, and
+applies them at once when it runs: `streamcontroller --help`. This tool adds
+the actions of a key, plugins, settings and backups.
 
 ```bash
 streamcontroller-cli page list

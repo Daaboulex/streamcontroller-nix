@@ -24,23 +24,29 @@ The flake imports the base module of
 which brings the hooks, the formatter and the dev shell.
 [flake.nix](../flake.nix) adds checks of its own:
 
-- `gui-starts-bare` starts the app in a headless Wayland session with no
-  desktop data, no portals and GTK's default settings, and fails if it does
-  not build its main window and keep running. A test inside a desktop session
-  cannot see a dependency the desktop already provides, such as the icon theme
-  GTK falls back to.
+- `gui-starts-bare` starts the app where nothing of a desktop exists and fails
+  when no window of it appears or it stops.
+- `declared-pages-reach-the-deck` starts the app with two of its own virtual
+  decks on the pages the Home Manager module wrote, and asks the running app
+  what each deck shows. What it declares is
+  [tests/declared.nix](../tests/declared.nix), which uses every option.
+- `exported-pages-come-back` exports the files in
+  [tests/app-data](../tests/app-data), declares the result and compares what
+  the module writes with the files. After a change to the export script, write
+  `tests/exported.golden` again:
+  `bash export-config.sh --data-dir tests/app-data > tests/exported.golden`.
 - `requirements-covered` reads upstream's `requirements.txt` against the
   Python environment the package is built with. The names it may skip are the
   `pythonRequirements.ignore` list in
   [.github/update.json](../.github/update.json).
-- `module-eval-nixos` evaluates [module.nix](../module.nix) with
-  `programs.streamcontroller.enable = true`.
-- `module-eval-hm` evaluates [hm-module.nix](../hm-module.nix) the same way.
+- `module-eval-nixos` and `module-eval-hm` evaluate the two modules with every
+  option set.
 
-The command-line tool has tests under
-[cli/cli_anything/streamcontroller/tests](../cli/cli_anything/streamcontroller/tests).
-The package build does not run them: [cli/package.nix](../cli/package.nix)
-sets `doCheck = false`.
+The package build runs upstream's tests, and the build of the command-line tool
+runs [its own](../cli/cli_anything/streamcontroller/tests).
+
+A real deck is the one thing no check has: that the app opens it, and that a
+key press arrives, is seen only on a machine with a deck.
 
 CI is [.github/workflows/ci.yml](../.github/workflows/ci.yml), which calls the
 standard's package workflow.

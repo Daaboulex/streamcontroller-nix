@@ -1,7 +1,3 @@
-# StreamController Home Manager module — declarative page and device configuration.
-#
-# Manages StreamController page JSON files declaratively and applies device
-# settings (brightness, active page, defaults) via activation hooks.
 {
   config,
   lib,
@@ -10,310 +6,229 @@
 }:
 let
   cfg = config.programs.streamcontroller;
-
-  # StreamController uses ~/.var/app/com.core447.StreamController/data for flatpak
-  # or XDG_DATA_HOME/StreamController for native
   dataDir = cfg.dataPath;
+  json = (pkgs.formats.json { }).type;
 
-  # Filter out null values from an attrset (non-recursive)
-  filterNulls = lib.filterAttrs (_: v: v != null);
-
-  # Build a label position attrset, omitting null fields
-  mkLabelPos =
-    posCfg:
-    let
-      attrs = filterNulls {
-        inherit (posCfg) text;
-        font-size = posCfg.size;
-        inherit (posCfg) color;
-        inherit (posCfg) font-family;
-        inherit (posCfg) font-weight;
-        inherit (posCfg) outline_width;
-      };
-    in
-    if attrs == { } then null else attrs;
-
-  # Build media attrset, omitting null fields
-  mkMedia =
-    mediaCfg:
-    let
-      attrs = filterNulls {
-        inherit (mediaCfg) path size valign;
-      };
-    in
-    if attrs == { } then null else attrs;
-
-  # Build page JSON files from Nix config
-  mkPageFile =
-    name: pageCfg:
-    let
-      keysJson = builtins.mapAttrs (_coord: keyCfg: {
-        states = builtins.mapAttrs (
-          _stateId: stateCfg:
-          let
-            labels = filterNulls {
-              top = mkLabelPos stateCfg.label.top;
-              center = mkLabelPos stateCfg.label.center;
-              bottom = mkLabelPos stateCfg.label.bottom;
-            };
-            media = mkMedia stateCfg.media;
-          in
-          {
-            inherit (stateCfg) actions;
-            inherit (stateCfg) image-control-action;
-            inherit (stateCfg) label-control-actions;
-            inherit (stateCfg) background-control-action;
-          }
-          // (if labels != { } then { inherit labels; } else { })
-          // (if media != null then { inherit media; } else { })
-          // (lib.optionalAttrs (stateCfg.background != null) {
-            background.color = stateCfg.background;
-          })
-        ) keyCfg.states;
-      }) pageCfg.keys;
-
-      pageJson = {
-        keys = keysJson;
+  present = lib.filterAttrs (_: value: value != null && value != { });
+  open =
+    options:
+    lib.types.submodule {
+      freeformType = lib.types.attrsOf json;
+      inherit options;
+    };
+  optional =
+    type: description:
+    lib.mkOption {
+      type = lib.types.nullOr type;
+      default = null;
+      inherit description;
+    };
+  part =
+    type: description:
+    lib.mkOption {
+      inherit type description;
+      default = { };
+    };
+  replacing =
+    options: description:
+    optional (open (
+      options
+      // {
+        overwrite = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Whether it replaces the deck's own while the page shows. The app ignores the rest without it.";
+        };
       }
-      // (lib.optionalAttrs (pageCfg.brightness.value != null) {
-        brightness = filterNulls {
-          inherit (pageCfg.brightness) value overwrite;
-        };
-      })
-      // (lib.optionalAttrs (pageCfg.screensaver != null) {
-        inherit (pageCfg) screensaver;
-      })
-      // pageCfg.extraConfig;
-    in
-    pkgs.writeText "streamcontroller-page-${name}.json" (builtins.toJSON pageJson);
+    )) description;
 
-  # Build the default-pages JSON
-  defaultPagesJson = pkgs.writeText "streamcontroller-default-pages.json" (
-    builtins.toJSON {
-      default-pages = builtins.mapAttrs (_serial: page: "${dataDir}/pages/${page}.json") cfg.defaultPages;
-    }
-  );
+  colour = lib.types.listOf lib.types.ints.u8;
+  controls = lib.types.nullOr lib.types.int;
 
-  labelPositionSubmodule = lib.types.submodule {
-    options = {
-      text = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        description = "Label text";
+  label = open {
+    text = optional lib.types.str "Label text.";
+    size = optional lib.types.int "Font size.";
+    color = optional colour "Red, green, blue and alpha, each 0 to 255.";
+    font-family = optional lib.types.str "Font family.";
+    font-weight = optional lib.types.int "Font weight.";
+    outline_width = optional lib.types.int "Outline width in pixels.";
+  };
+
+  state = open {
+    label = lib.mkOption {
+      type = lib.types.submodule {
+        options = lib.genAttrs [ "top" "center" "bottom" ] (position: part label "The ${position} label.");
       };
-      size = lib.mkOption {
-        type = lib.types.nullOr lib.types.int;
-        default = null;
-        description = "Label font size";
-      };
-      color = lib.mkOption {
-        type = lib.types.nullOr (lib.types.listOf lib.types.ints.u8);
-        default = null;
-        description = "Label colour as a list of red, green, blue and alpha, each 0 to 255";
-      };
-      font-family = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        description = "Label font family";
-      };
-      font-weight = lib.mkOption {
-        type = lib.types.nullOr lib.types.int;
-        default = null;
-        description = "Label font weight";
-      };
-      outline_width = lib.mkOption {
-        type = lib.types.nullOr lib.types.int;
-        default = null;
-        description = "Label outline width in pixels";
-      };
+      default = { };
+      description = "The labels of the key.";
+    };
+    media = part (open {
+      path = optional lib.types.str "The image or video the key shows.";
+      size = optional lib.types.number "How much of the key it fills, 1 being all of it.";
+      valign = optional lib.types.number "Its vertical place, from -1 to 1.";
+    }) "The image or video of the key.";
+    background = optional colour "The key's background colour: red, green, blue and alpha, each 0 to 255.";
+    actions = lib.mkOption {
+      type = lib.types.listOf json;
+      default = [ ];
+      description = "The actions of the key, each an `id` and the `settings` its plugin takes.";
+    };
+    image-control-action = lib.mkOption {
+      type = controls;
+      default = 0;
+      description = "Which action, counted from 0, sets the image. Null keeps `media`.";
+    };
+    label-control-actions = lib.mkOption {
+      type = lib.types.listOf controls;
+      default = [
+        0
+        0
+        0
+      ];
+      description = "Which action sets the top, the center and the bottom label. Null keeps `label`.";
+    };
+    background-control-action = lib.mkOption {
+      type = controls;
+      default = 0;
+      description = "Which action sets the background colour. Null keeps `background`.";
     };
   };
 
-  mediaSubmodule = lib.types.submodule {
-    options = {
-      path = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        description = "Path to media file (image/icon)";
-      };
-      size = lib.mkOption {
-        type = lib.types.nullOr (lib.types.either lib.types.int lib.types.float);
-        default = null;
-        description = "Media size (integer pixels or float scale factor)";
-      };
-      valign = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        description = "Vertical alignment of media";
-      };
-    };
-  };
-
-  brightnessSubmodule = lib.types.submodule {
-    options = {
+  settings = open {
+    brightness = replacing {
       value = lib.mkOption {
-        type = lib.types.nullOr lib.types.int;
-        default = null;
-        description = "Brightness value (0-100)";
+        type = lib.types.ints.between 0 100;
+        description = "Brightness from 0 to 100.";
       };
-      overwrite = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Whether to overwrite device brightness";
-      };
-    };
+    } "The brightness of the page.";
+    screensaver = replacing { } "The screensaver of the page.";
+    background = replacing { } "The picture or video behind the keys of the page.";
   };
 
-  stateSubmodule = lib.types.submodule {
-    options = {
-      label = lib.mkOption {
-        type = lib.types.submodule {
-          options = {
-            top = lib.mkOption {
-              type = labelPositionSubmodule;
-              default = { };
-              description = "Top label configuration";
-            };
-            center = lib.mkOption {
-              type = labelPositionSubmodule;
-              default = { };
-              description = "Center label configuration";
-            };
-            bottom = lib.mkOption {
-              type = labelPositionSubmodule;
-              default = { };
-              description = "Bottom label configuration";
-            };
-          };
-        };
-        default = { };
-        description = "Label configuration for each position (top, center, bottom)";
-      };
-      media = lib.mkOption {
-        type = mediaSubmodule;
-        default = { };
-        description = "Media (image/icon) configuration";
-      };
-      background = lib.mkOption {
-        type = lib.types.nullOr (lib.types.listOf lib.types.ints.u8);
-        default = null;
-        description = "Background colour as a list of red, green, blue and alpha, each 0 to 255";
-      };
-      actions = lib.mkOption {
-        type = lib.types.listOf lib.types.attrs;
-        default = [ ];
-        description = "List of action definitions (plugin-specific attrs)";
-      };
-      image-control-action = lib.mkOption {
-        type = lib.types.nullOr lib.types.int;
-        default = 0;
-        description = "Image control action (0 = default)";
-      };
-      label-control-actions = lib.mkOption {
-        type = lib.types.listOf lib.types.int;
-        default = [
-          0
-          0
-          0
-        ];
-        description = "Label control actions for top, center, bottom";
-      };
-      background-control-action = lib.mkOption {
-        type = lib.types.nullOr lib.types.int;
-        default = 0;
-        description = "Background control action (0 = default)";
-      };
-    };
-  };
-
-  keySubmodule = lib.types.submodule {
-    options = {
-      states = lib.mkOption {
-        type = lib.types.lazyAttrsOf stateSubmodule;
-        default = {
-          "0" = { };
-        };
-        description = "Button states (keys are state IDs as strings: \"0\", \"1\", etc.)";
-      };
-    };
-  };
-
-  pageSubmodule = lib.types.submodule {
+  page = lib.types.submodule {
     options = {
       keys = lib.mkOption {
-        type = lib.types.lazyAttrsOf keySubmodule;
+        type = lib.types.lazyAttrsOf (open {
+          states = lib.mkOption {
+            type = lib.types.lazyAttrsOf state;
+            default."0" = { };
+            description = "The states of the key, by number: \"0\", \"1\" and so on.";
+          };
+        });
         default = { };
         example = {
-          "0x0" = {
-            states."0" = {
-              label.center = {
-                text = "Play";
-              };
-              media.path = "/path/to/play.png";
+          "0x0".states."0" = {
+            label.center.text = "Play";
+            media.path = "/path/to/play.png";
+          };
+        };
+        description = "The keys, named `COLxROW` and counted from 0 at the top left.";
+      };
+      settings =
+        part settings "The settings of the page, in the app's own field names, `auto-change` among them."
+        // {
+          example = {
+            brightness.value = 40;
+            auto-change = {
+              enable = true;
+              wm-class = "firefox";
+              title = ".*";
+              stay-on-page = false;
+              decks = [ "CL12345678" ];
             };
           };
         };
-        description = "Key definitions. Keys are coordinates as 'COLxROW' (e.g., '0x0', '1x2').";
-      };
-      brightness = lib.mkOption {
-        type = brightnessSubmodule;
-        default = { };
-        description = "Page brightness settings";
-      };
-      screensaver = lib.mkOption {
-        type = lib.types.nullOr lib.types.attrs;
-        default = null;
-        description = "Screensaver settings";
-      };
       extraConfig = lib.mkOption {
-        type = lib.types.attrs;
+        type = lib.types.attrsOf json;
         default = { };
-        description = "Additional page JSON attributes merged at the top level (e.g., auto-change)";
+        example = {
+          dials."0".states."0".labels.center.text = "Volume";
+        };
+        description = "The other controls of the page file, `dials` and `touchscreens` for example, as the app writes them.";
       };
     };
   };
+
+  misplaced =
+    page:
+    lib.intersectLists [ "auto-change" "background" "brightness" "screensaver" ] (
+      lib.attrNames page.extraConfig
+    );
+
+  labelJson = label: present (removeAttrs label [ "size" ] // { font-size = label.size; });
+
+  stateJson =
+    state:
+    removeAttrs state [
+      "label"
+      "media"
+      "background"
+    ]
+    // present {
+      labels = present (lib.mapAttrs (_: labelJson) state.label);
+      media = present state.media;
+      background = lib.mapNullable (color: { inherit color; }) state.background;
+    };
+
+  pageJson =
+    page:
+    {
+      keys = lib.mapAttrs (_: key: key // { states = lib.mapAttrs (_: stateJson) key.states; }) page.keys;
+    }
+    // present { settings = present page.settings; }
+    // page.extraConfig;
+
+  pageFiles =
+    lib.mapAttrs (
+      name: page: pkgs.writeText "streamcontroller-page-${name}.json" (builtins.toJSON (pageJson page))
+    ) cfg.pages
+    // cfg.pageFiles;
+
+  defaultPagesJson = pkgs.writeText "streamcontroller-default-pages.json" (
+    builtins.toJSON {
+      default-pages = lib.mapAttrs (_: page: "${dataDir}/pages/${page}.json") cfg.defaultPages;
+    }
+  );
 in
 {
   options.programs.streamcontroller = {
-    enable = lib.mkEnableOption "declarative StreamController page and device configuration";
+    enable = lib.mkEnableOption "declared StreamController pages";
 
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.streamcontroller;
       defaultText = lib.literalExpression "pkgs.streamcontroller";
-      description = "The StreamController package to use.";
+      description = "The StreamController of this flake. A plugin's broken Python environment is rebuilt with the Python it runs on.";
     };
 
     dataPath = lib.mkOption {
       type = lib.types.str;
       default = "${config.xdg.dataHome}/StreamController";
       defaultText = lib.literalExpression ''"''${config.xdg.dataHome}/StreamController"'';
-      description = "StreamController data directory path.";
+      description = "Where this module writes. The packaged app reads `$XDG_DATA_HOME/StreamController`, the default; set another directory only for an app that reads another one, such as the Flatpak.";
     };
 
-    # Declarative pages
     pages = lib.mkOption {
-      type = lib.types.lazyAttrsOf pageSubmodule;
+      type = lib.types.lazyAttrsOf page;
       default = { };
-      description = "Declarative page definitions. Keys are page names.";
+      description = "Pages written in Nix, by page name. A field of a key or of a setting that has no option can be set beside the others, under the app's own name.";
     };
 
     pageFiles = lib.mkOption {
       type = lib.types.attrsOf lib.types.path;
       default = { };
-      description = "Page files in StreamController's own JSON, installed as pages/<name>.json beside the declarative pages. Keys are page names.";
+      description = "Pages in the app's own JSON, by page name, installed beside the ones in `pages`.";
     };
-    # Default page per device
+
     defaultPages = lib.mkOption {
       type = lib.types.attrsOf (lib.types.strMatching "[^/]+");
       default = { };
       example = {
         "CL12345678" = "Main";
       };
-      description = "Map of device serial numbers to their default page name. The module writes it as the path of <dataPath>/pages/<name>.json, the form StreamController reads.";
+      description = "The page each deck opens with, by the deck's serial number. A deck that is not named keeps the one chosen in the app.";
     };
 
-    # Asset files (icons, images) to copy into the data directory
     assets = lib.mkOption {
       type = lib.types.attrsOf lib.types.path;
       default = { };
@@ -322,21 +237,29 @@ in
           "my-icon.png" = ./icons/my-icon.png;
         }
       '';
-      description = "Asset files to copy into the StreamController data directory. Keys are filenames, values are source paths. Files are placed at <dataPath>/assets/<key>.";
+      description = "Images to copy to `<dataPath>/assets/`, by file name.";
     };
 
-    # Extra commands to run after applying config
     extraCommands = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Additional commands to run after applying StreamController configuration.";
+      description = "Commands to run five seconds after the graphical session starts.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # Recreate broken plugin venvs after Python updates.
-    # NixOS Python updates change store paths, breaking venv symlinks.
-    # This rebuilds any venv whose python3 is missing, or removes it without a requirements.txt.
+    assertions = [
+      {
+        assertion = cfg.package ? python;
+        message = "programs.streamcontroller.package is not the build of this flake: it does not say which Python it runs on, which a plugin's environment is rebuilt with. Add the flake's overlay, or name its package.";
+      }
+    ]
+    ++ lib.mapAttrsToList (name: page: {
+      assertion = misplaced page == [ ];
+      message = "programs.streamcontroller.pages.${name}.extraConfig holds ${lib.concatStringsSep ", " (misplaced page)}, which the app reads only under the page's settings: move it to programs.streamcontroller.pages.${name}.settings, in the app's own field names.";
+    }) cfg.pages;
+
+    # why: a Python update removes the store path a plugin's .venv links to.
     home.activation.streamcontrollerFixVenvs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       _plugins="${dataDir}/plugins"
       if [ -d "$_plugins" ]; then
@@ -369,7 +292,6 @@ in
       fi
     '';
 
-    # Migrate runtime data from old Flatpak path to native XDG path (one-time)
     home.activation.streamcontrollerMigrate = lib.hm.dag.entryBefore [ "streamcontrollerPages" ] (
       let
         oldDir = "${config.home.homeDirectory}/.var/app/com.core447.StreamController/data";
@@ -380,7 +302,6 @@ in
           echo "StreamController: migrating data from Flatpak path to native path"
           mkdir -p "${dataDir}"
 
-          # Move runtime directories (skip pages — HM manages those declaratively)
           for dir in plugins settings cache Store icons wallpapers sd_plus_bar_wallpapers logs; do
             if [ -d "${oldDir}/$dir" ] && [ ! -d "${dataDir}/$dir" ]; then
               cp -a "${oldDir}/$dir" "${dataDir}/$dir"
@@ -388,7 +309,6 @@ in
             fi
           done
 
-          # Copy skip-onboarding marker if present
           if [ -f "${oldDir}/.skip-onboarding" ] && [ ! -f "${dataDir}/.skip-onboarding" ]; then
             cp "${oldDir}/.skip-onboarding" "${dataDir}/.skip-onboarding"
           fi
@@ -399,7 +319,6 @@ in
       ''
     );
 
-    # Deploy assets and declarative page files via activation hook
     home.activation.streamcontrollerPages =
       lib.mkIf (cfg.pages != { } || cfg.pageFiles != { } || cfg.defaultPages != { } || cfg.assets != { })
         (
@@ -418,39 +337,26 @@ in
             )}
 
             ${lib.concatStringsSep "\n" (
-              lib.mapAttrsToList (
-                name: _pageCfg:
-                let
-                  pageFile = mkPageFile name _pageCfg;
-                in
-                ''
-                  if ! cmp -s "${pageFile}" "${dataDir}/pages/${name}.json" 2>/dev/null; then
-                    install -m 644 "${pageFile}" "${dataDir}/pages/${name}.json"
-                    echo "StreamController: updated page '${name}'"
-                  fi
-                ''
-              ) cfg.pages
-            )}
-            ${lib.concatStringsSep "\n" (
               lib.mapAttrsToList (name: pageFile: ''
                 if ! cmp -s "${pageFile}" "${dataDir}/pages/${name}.json" 2>/dev/null; then
                   install -m 644 "${pageFile}" "${dataDir}/pages/${name}.json"
                   echo "StreamController: updated page '${name}'"
                 fi
-              '') cfg.pageFiles
+              '') pageFiles
             )}
 
             ${lib.optionalString (cfg.defaultPages != { }) ''
-              # Write default pages to settings
-              if ! cmp -s "${defaultPagesJson}" "${dataDir}/settings/pages.json" 2>/dev/null; then
-                install -m 644 "${defaultPagesJson}" "${dataDir}/settings/pages.json"
+              _chosen="${dataDir}/settings/pages.json"
+              [ -s "$_chosen" ] || echo '{}' > "$_chosen"
+              _merged=$(${lib.getExe pkgs.jq} -s '.[0] * .[1]' "$_chosen" ${defaultPagesJson})
+              if [ "$_merged" != "$(${lib.getExe pkgs.jq} . "$_chosen")" ]; then
+                printf '%s\n' "$_merged" > "$_chosen"
                 echo "StreamController: updated default pages"
               fi
             ''}
           ''
         );
 
-    # Run extra commands after StreamController starts (if any)
     systemd.user.services.streamcontroller-apply = lib.mkIf (cfg.extraCommands != [ ]) {
       Unit = {
         Description = "Apply StreamController device configuration";
