@@ -51,7 +51,7 @@ programs.streamcontroller = {
     "crt-icon.png" = ./assets/crt-icon.png;
   };
 
-  defaultPages."AL22K2C74512" = "Default";
+  defaultPages."CL12345678" = "Default";
 
   pages = {
     Default = {
@@ -106,7 +106,7 @@ programs.streamcontroller.pages.controls = {
     wm_class = "";
     title = "";
     stay_on_page = true;
-    decks = [ "AL22K2C74512" ];
+    decks = [ "CL12345678" ];
   };
 
   keys = {
@@ -137,7 +137,7 @@ programs.streamcontroller.pages.controls = {
       id = "com_core447_DeckPlugin::ChangePage";
       settings = {
         selected_page = "${config.programs.streamcontroller.dataPath}/pages/Default.json";
-        deck_number = "AL22K2C74512";
+        deck_number = "CL12345678";
       };
     }];
   };
@@ -204,7 +204,7 @@ file, which is the form StreamController reads:
 ```json
 {
   "default-pages": {
-    "AL22K2C74512": "/home/you/.local/share/StreamController/pages/Default.json"
+    "CL12345678": "/home/you/.local/share/StreamController/pages/Default.json"
   }
 }
 ```

@@ -38,7 +38,7 @@ A label goes to `top`, `center` or `bottom`, and to `bottom` when no
 
 ```bash
 streamcontroller-cli device list
-streamcontroller-cli device info AL22K2C74512
+streamcontroller-cli device info CL12345678
 streamcontroller-cli device models
 ```
 
@@ -58,8 +58,8 @@ These inspect the plugins that are installed. They do not install any.
 streamcontroller-cli settings show
 streamcontroller-cli settings set key.path value
 streamcontroller-cli settings get key.path
-streamcontroller-cli settings brightness AL22K2C74512 75
-streamcontroller-cli settings default-page AL22K2C74512 Default
+streamcontroller-cli settings brightness CL12345678 75
+streamcontroller-cli settings default-page CL12345678 Default
 ```
 
 A key path is separated by dots. Brightness is a number from 0 to 100.
