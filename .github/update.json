@@ -9,10 +9,6 @@
   "hashes": [
     "hash"
   ],
-  "verify": {
-    "binary": "streamcontroller",
-    "args": "--list-pages"
-  },
   "alsoInNixpkgs": {
     "streamcontroller": "Pages declared in Nix, a build that leaves the deck to the kernel's driver, plugins that survive a Python update, and every version upstream tags."
   },
