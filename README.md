@@ -43,8 +43,8 @@ Then add the overlay, import the module and switch it on:
 }
 ```
 
-`enable` installs the application and the udev rules for USB access to the
-deck. `autostart` adds an XDG autostart entry, so the application starts at
+`enable` installs the application and the udev rules that open every deck the
+application knows. `autostart` adds an XDG autostart entry, so the application starts at
 login. Without it, start the application yourself with `streamcontroller`.
 
 The application keeps its data in `$XDG_DATA_HOME/StreamController`, not in
@@ -122,8 +122,9 @@ streamcontroller-cli --json device list
   so a change made to it in the application is lost at the next activation.
 - Plugins are not declared in Nix. They are installed through StreamController's
   own plugin system.
-- The application's built-in autostart is switched off in this package. Use the
-  `autostart` option of the NixOS module.
+- The application's own autostart is switched off in this package, and its
+  switch is not shown in the settings. Use the `autostart` option of the NixOS
+  module.
 - Importing the NixOS module disables the nixpkgs module of the same name, so
   `programs.streamcontroller` has only the options of this one.
 

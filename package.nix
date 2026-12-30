@@ -23,7 +23,10 @@
   pulseaudio,
   libpulseaudio,
   ffmpeg,
+  fontconfig,
   kdotool,
+  systemdMinimal,
+  xprop,
 }:
 let
   version = "1.5.0-beta.16";
@@ -231,6 +234,8 @@ python3Packages.stdenv.mkDerivation {
         # which conflicts with declarative management.
         substituteInPlace autostart.py \
           --replace-fail 'setup_autostart_desktop_entry(True, True)' 'return  # Nix: autostart handled by the NixOS module'
+        substituteInPlace src/windows/Settings/Settings.py \
+          --replace-fail 'self.add(self.autostart)' ""
   '';
 
   dontBuild = true;
@@ -267,9 +272,16 @@ python3Packages.stdenv.mkDerivation {
     mkdir -p "$out/share/icons/hicolor"
     cp -r Assets/icons/hicolor/* "$out/share/icons/hicolor/"
 
-    # udev rules
+    install -Dm644 flatpak/com.core447.StreamController.metainfo.xml -t $out/share/metainfo
+
+    # why: upstream's rules open the USB node, and this build reads the deck through hidraw
     mkdir -p $out/lib/udev/rules.d
-    cp udev.rules $out/lib/udev/rules.d/70-streamcontroller.rules
+    {
+      cat udev.rules
+      echo
+      ${python}/bin/python3 ${./udev-rules.py}
+    } > $out/lib/udev/rules.d/70-streamcontroller.rules
+    ${systemdMinimal}/bin/udevadm verify --resolve-names=never $out/lib/udev/rules.d/70-streamcontroller.rules
 
     runHook postInstall
   '';
@@ -289,8 +301,10 @@ python3Packages.stdenv.mkDerivation {
       --prefix PATH : "${
         lib.makeBinPath [
           ffmpeg
+          fontconfig
           kdotool
           python
+          xprop
         ]
       }"
       --suffix XDG_DATA_DIRS : "${adwaita-icon-theme}/share"
