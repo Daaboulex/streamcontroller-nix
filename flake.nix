@@ -100,6 +100,45 @@
               };
           };
 
+          std.vm.decks = {
+            usb = true;
+            emulate = true;
+            nodes.machine = {
+              imports = [ self.nixosModules.default ];
+              programs.streamcontroller = {
+                enable = true;
+                package = self'.packages.streamcontroller;
+              };
+              environment.systemPackages = [ self'.packages.streamcontroller.passthru.python ];
+              services.getty.autologinUser = "alice";
+              users.users.alice.isNormalUser = true;
+            };
+            testScript = ''
+              FOUND = (
+                  "from StreamDeck.DeviceManager import DeviceManager;"
+                  "decks = DeviceManager().enumerate();"
+                  "print(*(deck.vendor_id() * 65536 + deck.product_id() for deck in decks))"
+              )
+
+
+              def decks_the_app_finds():
+                  return machine.succeed(f"runuser -u alice -- python3 -c '{FOUND}'").split()
+
+
+              machine.wait_until_succeeds("loginctl list-sessions | grep alice")
+              for vendor, product in [("0fd9", "0063"), ("0fd9", "0084"), ("0fd9", "00c6"), ("5548", "6670")]:
+                  with subtest(f"the user opens a deck of {vendor}:{product}, and the app's library finds it"):
+                      deck = usb.plug(vendor, product)
+                      assert usb.opens("alice", deck.hidraw), deck
+                      found = decks_the_app_finds()
+                      assert found == [str(int(vendor + product, 16))], found
+                      usb.unplug(deck)
+
+              with subtest("another device of the maker stays closed"):
+                  assert not usb.opens("alice", usb.plug("0fd9", "ffff").hidraw)
+            '';
+          };
+
           checks.declared-pages-reach-the-deck = import ./checks/declared-pages.nix {
             inherit (inputs.std.lib) inBareSession;
             inherit pkgs;

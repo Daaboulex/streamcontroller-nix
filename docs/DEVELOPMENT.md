@@ -27,6 +27,9 @@ which brings the hooks, the formatter and the dev shell.
 - `gui-starts-bare` starts the app where nothing of a desktop exists and fails
   when no window of it appears or it stops, and when it looks for a command or
   a library that is nowhere, unless `absent` names it with a reason.
+- `vm-decks` boots a machine with the module, plugs in four virtual decks one
+  after the other and fails when the user cannot open one or the app's library
+  does not find it.
 - `declared-pages-reach-the-deck` starts the app with two of its own virtual
   decks on the pages the Home Manager module wrote, and asks the running app
   what each deck shows. What it declares is
