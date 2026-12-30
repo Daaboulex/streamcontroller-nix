@@ -87,6 +87,17 @@
           checks.gui-starts-bare = inputs.std.lib.guiStartsBare {
             inherit pkgs;
             app = self'.packages.streamcontroller;
+            absent =
+              pkgs.lib.genAttrs [ "cc" "gcc" "ld" ] (
+                _:
+                "Python's find_library asks a compiler where a library is, and the package hands the app its libraries"
+              )
+              // pkgs.lib.genAttrs [ "wl-copy" "wl-paste" ] (
+                _: "pyclip looks for them when it loads, and only the Flatpak permission dialog copies with it"
+              )
+              // {
+                udevadm = "the first start asks it whether the system's udev is older than 252";
+              };
           };
 
           checks.declared-pages-reach-the-deck = import ./checks/declared-pages.nix {

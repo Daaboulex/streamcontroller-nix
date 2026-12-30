@@ -25,7 +25,8 @@ which brings the hooks, the formatter and the dev shell.
 [flake.nix](../flake.nix) adds checks of its own:
 
 - `gui-starts-bare` starts the app where nothing of a desktop exists and fails
-  when no window of it appears or it stops.
+  when no window of it appears or it stops, and when it looks for a command or
+  a library that is nowhere, unless `absent` names it with a reason.
 - `declared-pages-reach-the-deck` starts the app with two of its own virtual
   decks on the pages the Home Manager module wrote, and asks the running app
   what each deck shows. What it declares is
